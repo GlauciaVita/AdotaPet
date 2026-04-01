@@ -2,42 +2,55 @@ import AdotanteEntity from "../entities/AdotanteEntity";
 import EnderecoEntity from "../entities/Endereco";
 import AdotanteRepository from "../repositories/AdotanteRepository";
 import { Request, Response } from "express";
+import { TipoRequestBodyAdotante, TipoRequestParamsAdotante, TipoResponseBodyAdotante } from "../tipos/tiposAdotante";
 
 export default class AdotanteController {
     constructor(private repository: AdotanteRepository) {}
 
-    async criaAdotante(req: Request, res: Response) {
+    async criaAdotante(req: Request<{}, {}, TipoRequestBodyAdotante>, res: Response<TipoResponseBodyAdotante>) {
         const { nome, senha, celular, foto, endereco } = <AdotanteEntity>req.body;
         const novoAdotante = new AdotanteEntity(nome, senha, celular, foto, endereco);
         await this.repository.criaAdotante(novoAdotante);
-        return res.status(201).json(novoAdotante);
+        return res.status(201).json({ data: { id: novoAdotante.id, nome: novoAdotante.nome, celular: novoAdotante.celular, endereco: novoAdotante.endereco } });
     }
-    async listaAdotantes(req: Request, res: Response) {
+
+    async listaAdotantes(req: Request<TipoRequestParamsAdotante, {}, TipoRequestBodyAdotante>, res: Response<TipoResponseBodyAdotante>) {
         const adotantes = await this.repository.listaAdotantes();
         if (!adotantes) {
-            return res.status(404).json({ mensagem: "Nenhum adotante encontrado" });
+            return res.status(404).json({ error: "Nenhum adotante encontrado" });
         }
-        return res.status(200).json(adotantes);
+        const data = adotantes.map((adotante) => ({
+            id: adotante.id,
+            nome: adotante.nome,
+            celular: adotante.celular,
+            endereco: adotante.endereco !== null ? adotante.endereco : undefined,
+        }));
+        return res.status(200).json({ data: data });
     }
-    async atualizaAdotante(req: Request, res: Response) {
+
+    async atualizaAdotante(req: Request<TipoRequestParamsAdotante, {}, TipoRequestBodyAdotante>, res: Response<TipoResponseBodyAdotante>) {
         const { id } = req.params;
         const { success, message } = await this.repository.atualizaAdotante(Number(id), req.body as AdotanteEntity);
         if (!success) {
-            return res.status(404).json({ mensagem: message });
+            return res.status(404).json({ error: message });
         }
         return res.sendStatus(204);
     }
-    async deletaAdotante(req: Request, res: Response) {
+    async deletaAdotante(req: Request<TipoRequestParamsAdotante, {}, TipoRequestBodyAdotante>, res: Response<TipoResponseBodyAdotante>) {
         const { id } = req.params;
-        await this.repository.deletaAdotante(Number(id));
+        const { success, message } = await this.repository.deletaAdotante(Number(id));
+        if (!success) {
+            return res.status(404).json({ error: message });
+        }
+
         return res.sendStatus(204);
     }
 
-    async atualizaEnderecoAdotante(req: Request, res: Response) {
+    async atualizaEnderecoAdotante(req: Request<TipoRequestParamsAdotante, {}, EnderecoEntity>, res: Response<TipoResponseBodyAdotante>) {
         const { id } = req.params;
-        const { success, message } = await this.repository.atualizaEnderecoAdotante(Number(id), req.body as EnderecoEntity);
+        const { success, message } = await this.repository.atualizaEnderecoAdotante(Number(id), req.body);
         if (!success) {
-            return res.status(404).json({ mensagem: message });
+            return res.status(404).json({ error: message });
         }
         return res.sendStatus(204);
     }
